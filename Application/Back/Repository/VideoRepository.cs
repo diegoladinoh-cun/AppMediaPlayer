@@ -42,7 +42,7 @@ namespace Repository
             return rowAffected > 0;
         }
 
-        public async Task<bool> DeleteAsync(int idContent)
+        public async Task<bool> ChangeStatus(int idContent)
         {
             var register = await context.TblVideos
                .FirstOrDefaultAsync(v => v.VdoIdContenidoFk == idContent);
@@ -52,6 +52,17 @@ namespace Repository
 
             var rowAffected = await context.SaveChangesAsync();
             return rowAffected > 0;
+        }
+
+        public async Task<bool> DeletePermanentlyAsync(int idContent)
+        {
+            var videos = await context.TblVideos
+                .Where(video => video.VdoIdContenidoFk == idContent)
+                .ToListAsync();
+
+            context.TblVideos.RemoveRange(videos);
+            await context.SaveChangesAsync();
+            return true;
         }
     }
 }

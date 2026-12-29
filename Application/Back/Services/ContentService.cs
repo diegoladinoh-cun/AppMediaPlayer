@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Models;
 using Models.Data;
+using Models.Enums;
 using Models.Shared;
 using Repository.Interfaces;
 using Services.DTOs;
@@ -85,21 +86,21 @@ public class ContentService(
 
             // Guardar multimedia Banner/Video con id de contenido
             var idContent = model.CtoIdContenidoPk;
-            switch (content.CtoTipoContenidoFk)
+            switch ((ContentMediaType)content.CtoTipoContenidoFk)
             {
                 //Guardar multimedia Banner
-                case 1:
+                case ContentMediaType.Banner:
                     await AddBanner(idContent, content.CtoTextoBanner, content.CtoEstado, content.CtoBanner, content.CtoDurationBanner);
                     break;
                 //Guardar multimedia Video
-                case 2:
+                case ContentMediaType.Video:
                     if (content.CtoVideo == null)
                         throw new ApplicationException("Ups! No se ha encontrado el Video para guardar.");
                     await AddVideo(idContent, content.CtoEstado, content.CtoVideo);
 
                     break;
                 //Guardar multimedia Video y Banner
-                case 3:
+                case ContentMediaType.VideoAndBanner:
                     if (content.CtoVideo == null)
                         throw new ApplicationException("Ups! No se ha encontrado el Video para guardar.");
 
@@ -116,10 +117,50 @@ public class ContentService(
         }
     }
 
-    public async Task<bool> UpdateContent(ContentDto content)
+    public async Task<bool> UpdateContent(int id, UpdateContentDto content)
     {
         try
         {
+            if (id <= 0)
+                throw new ApplicationException("Ups! No se ha encontrado el identificador del contenido.");
+
+            var existingContent = await contentRepository.GetByIdAsync(id);
+            if (existingContent == null)
+                throw new ApplicationException("Ups! No se ha encontrado el contenido.");
+
+            TblBanner? existingBanner = null;
+            var contentType = (ContentMediaType)existingContent.CtoTipoContenidoFk;
+            if (contentType is ContentMediaType.Banner or ContentMediaType.VideoAndBanner)
+            {
+                existingBanner = await bannerRepository.GetByIdAsync(id);
+                if (existingBanner == null)
+                    throw new ApplicationException("Ups! No se ha encontrado el Banner para actualizar.");
+            }
+
+            TblContenido model = new()
+            {
+                CtoIdContenidoPk = id,
+                CtoTitulo = content.CtoTitulo
+            };
+
+            var rtn = await contentRepository.UpdateAsync(model);
+            if (!rtn)
+                throw new ApplicationException("Ups! No se pudo actualizar el contenido.");
+
+            if (existingBanner != null)
+            {
+                TblBanner banner = new()
+                {
+                    BnrIdBannerPk = existingBanner.BnrIdBannerPk,
+                    BnrTexto = content.CtoTextoBanner,
+                    BnrDuracion = content.CtoDurationBanner ?? existingBanner.BnrDuracion
+                };
+
+                rtn = await bannerRepository.UpdateAsync(banner);
+                if (!rtn)
+                    throw new ApplicationException("Ups! No se pudo actualizar la descripción o duración del Banner.");
+            }
+
             return true;
         }
         catch (Exception ex)
@@ -128,25 +169,50 @@ public class ContentService(
         }
     }
 
-    public async Task<bool> DeleteContent(int id, int typeContent)
+    public async Task<bool> ChangeStatus(int id, int typeContent)
     {
         try
         {
-            await contentRepository.DeleteAsync(id);
-            switch (typeContent)
+            await contentRepository.ChangeStatus(id);
+            switch ((ContentMediaType)typeContent)
             {
-                case 1:
-                    await bannerRepository.DeleteAsync(id);
+                case ContentMediaType.Banner:
+                    await bannerRepository.ChangeStatus(id);
                     break;
-                case 2:
-                    await videoRepository.DeleteAsync(id);
+                case ContentMediaType.Video:
+                    await videoRepository.ChangeStatus(id);
                     break;
                 default:
-                    await bannerRepository.DeleteAsync(id);
-                    await videoRepository.DeleteAsync(id);
+                    await bannerRepository.ChangeStatus(id);
+                    await videoRepository.ChangeStatus(id);
                     break;
             }
             return true;
+        }
+        catch (Exception ex)
+        {
+            throw new ApplicationException($"Ups! Ha ocurrido un error en: {ex.StackTrace}. Error: {ex.Message}");
+        }
+    }
+
+    public async Task Delete(int id)
+    {
+        try
+        {
+            if (id <= 0)
+                throw new InvalidOperationException("Ups! El identificador del contenido no es válido.");
+
+            await contentRepository.DeleteProgramationsAsync(id);
+            await bannerRepository.DeletePermanentlyAsync(id);
+            await videoRepository.DeletePermanentlyAsync(id);
+
+            var deleted = await contentRepository.DeletePermanentlyAsync(id);
+            if (!deleted)
+                throw new InvalidOperationException("Ups! No se ha encontrado el contenido para eliminar.");
+        }
+        catch (InvalidOperationException)
+        {
+            throw;
         }
         catch (Exception ex)
         {

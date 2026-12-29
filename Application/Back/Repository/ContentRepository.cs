@@ -54,14 +54,12 @@ namespace Repository
             if (register == null) return false;
 
             register.CtoTitulo = content.CtoTitulo;
-            register.CtoTipoContenidoFk = content.CtoTipoContenidoFk;
-            register.CtoEstado = content.CtoEstado;
 
-            var rowAffected = await context.SaveChangesAsync();
-            return rowAffected > 0;
+            await context.SaveChangesAsync();
+            return true;
         }
 
-        public async Task<bool> DeleteAsync(int id)
+        public async Task<bool> ChangeStatus(int id)
         {
             var register = await context.TblContenidos.FindAsync(id);
             if (register == null) return false;
@@ -70,6 +68,27 @@ namespace Repository
 
             var rowAffected = await context.SaveChangesAsync();
             return rowAffected > 0;
+        }
+
+        public async Task<bool> DeleteProgramationsAsync(int id)
+        {
+            var programations = await context.TblProgramacionContenidos
+                .Where(programation => programation.PcoIdContenidoFk == id)
+                .ToListAsync();
+
+            context.TblProgramacionContenidos.RemoveRange(programations);
+            await context.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<bool> DeletePermanentlyAsync(int id)
+        {
+            var content = await context.TblContenidos.FindAsync(id);
+            if (content == null) return false;
+
+            context.TblContenidos.Remove(content);
+            await context.SaveChangesAsync();
+            return true;
         }
     }
 }

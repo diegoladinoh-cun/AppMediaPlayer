@@ -5,13 +5,13 @@ import iconDelete from '../assets/images/icon-delete.png'
 
 
 function ModalDelete({ id }) {
-  const url = `${API_URL}/content/delete`;
+  const url = `${API_URL}/content`;
   const idModal = `deleteContentModal${id}`;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const response = await api.put(`${url}?id=${id}`);
+      const response = await api.patch(`${url}/${id}/status`);
       // console.log(response)
       if (!response.data.success) {
         toast.error(<h6 className="mb-0">{response.data.message}</h6>)

@@ -16,7 +16,7 @@ namespace Repository
         public async Task<TblBanner?> GetByIdAsync(int id)
         {
             var responseDb = await context.TblBanners
-                .Where(b => b.BnrEstado == true)
+                .Where(b => b.BnrEstado == true && b.BnrIdContenidoFk == id)
                 .FirstOrDefaultAsync();
 
             return responseDb;
@@ -34,15 +34,14 @@ namespace Repository
                 .FindAsync(banner.BnrIdBannerPk);
             if (register == null) return false;
 
-            register.BnrRutaAcceso = banner.BnrRutaAcceso;
             register.BnrTexto = banner.BnrTexto;
-            register.BnrEstado = banner.BnrEstado;
+            register.BnrDuracion = banner.BnrDuracion;
 
-            var rowAffected = await context.SaveChangesAsync();
-            return rowAffected > 0;
+            await context.SaveChangesAsync();
+            return true;
         }
 
-        public async Task<bool> DeleteAsync(int idContent)
+        public async Task<bool> ChangeStatus(int idContent)
         {
             var register = await context.TblBanners.FirstOrDefaultAsync(b => b.BnrIdContenidoFk == idContent);
             if (register == null) return false;
@@ -51,6 +50,17 @@ namespace Repository
 
             var rowAffected = await context.SaveChangesAsync();
             return rowAffected > 0;
+        }
+
+        public async Task<bool> DeletePermanentlyAsync(int idContent)
+        {
+            var banners = await context.TblBanners
+                .Where(banner => banner.BnrIdContenidoFk == idContent)
+                .ToListAsync();
+
+            context.TblBanners.RemoveRange(banners);
+            await context.SaveChangesAsync();
+            return true;
         }
     }
 }
