@@ -5,16 +5,14 @@ function VideoBannerTitle({ file, videoRef, currentIndex }) {
     : "cont_banner";
 
   return (
-    <section className="row" style={{ height: "100%" }}>
-      <div className="col-4">
+    <section className="video_banner_title">
+      <div className="video_banner_sidebar">
         <section className={activeClass}>
           {file.ctoBanner != null && (
             <div className="banner_img flex_center cont_background">
               <img
                 src={file.ctoBanner}
                 alt="Img Banner"
-                // width="500"
-                height="400"
               />
             </div>
           )}
@@ -26,15 +24,15 @@ function VideoBannerTitle({ file, videoRef, currentIndex }) {
           )}
         </section>
       </div>
-      <div className="col-8 cont_video cont_background">
+
+      <div className="video_banner_player cont_video cont_background">
         <video
           key={currentIndex}
           ref={videoRef}
           controls
           autoPlay
           loop
-          muted
-          width="300">
+          muted>
           <source
             src={file.ctoVideo}
             type="video/mp4"

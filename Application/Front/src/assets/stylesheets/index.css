@@ -204,6 +204,44 @@ nav {
   }
 }
 
+.video_banner_title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1rem;
+  height: 100%;
+  min-height: 0;
+}
+
+.video_banner_sidebar,
+.video_banner_player {
+  min-width: 0;
+  min-height: 0;
+}
+
+.video_banner_sidebar .banner_img {
+  overflow: hidden;
+
+  & img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.video_banner_player video {
+  width: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 767.98px) {
+  .video_banner_title {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
+}
+
 .cont_background {
   background: #f0f8ff12;
 }
@@ -211,11 +249,13 @@ nav {
 .cont_dashboard {
   height: 89%;
   border-top: 3px solid #B2A5FF;
+  overflow: scroll;
 }
 
 .cont_btns_content {
   flex-direction: column;
   justify-content: space-around;
+  gap: 1rem;
 }
 
 .btn_content_create {
@@ -266,6 +306,91 @@ nav {
 
 .list_content:hover {
   background: #4d47a74a;
+}
+
+.content_action_icon {
+  font-size: 1.4rem;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.content_actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+}
+
+.content_action_button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-radius: 0.65rem;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.content_action_button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.25rem 0.65rem rgb(34 25 79 / 24%);
+}
+
+.content_action_button:focus-visible {
+  outline: 3px solid rgb(133 118 255 / 45%);
+  outline-offset: 2px;
+}
+
+.content_status_switch {
+  display: inline-flex;
+  align-items: center;
+  min-height: 0;
+  height: 2.5rem;
+  margin: 0;
+  padding: 0;
+}
+
+.content_status_switch .form-check-input {
+  float: none;
+  width: 2.5rem;
+  height: 1.25rem;
+  margin: 0;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.content_status_switch .form-check-input:checked {
+  background-color: #198754;
+  border-color: #198754;
+}
+
+.content_status_switch .form-check-input:not(:checked):hover {
+  border-color: #198754;
+  box-shadow: 0 0 0 0.2rem rgb(25 135 84 / 18%);
+}
+
+.content_status_switch .form-check-input:checked:hover {
+  border-color: #dc3545;
+  box-shadow: 0 0 0 0.2rem rgb(220 53 69 / 18%);
+}
+
+.content_status_switch .form-check-input:disabled {
+  cursor: wait;
+}
+
+.content_status_switch .form-check-input:focus-visible {
+  outline: 3px solid rgb(133 118 255 / 45%);
+  outline-offset: 2px;
 }
 
 .ellipsis_text {

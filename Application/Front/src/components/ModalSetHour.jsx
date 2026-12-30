@@ -2,7 +2,6 @@ import { API_URL } from "../helpers/config.js";
 import api from "../helpers/axiosConfig.js";
 import { useState } from "react";
 import { toast } from "sonner";
-import timerIcon from '../assets/images/icon-timer.png'
 
 
 function ModalSetHour({ id, programation }) {
@@ -51,11 +50,13 @@ function ModalSetHour({ id, programation }) {
   return (
     <>
       <button
-        className="btn btn-sm btn-outline-danger"
+        className="btn btn-sm btn-outline-danger content_action_button"
         type="button"
         data-bs-toggle="modal"
-        data-bs-target={`#${idModal}`}>
-        <img src={timerIcon} alt="Set" height="30" />
+        data-bs-target={`#${idModal}`}
+        aria-label={`Programar contenido ${id}`}
+      >
+        <i className="bx bx-time-five content_action_icon" aria-hidden="true" />
       </button>
 
       <article className="modal" tabIndex="-1" id={idModal}>
