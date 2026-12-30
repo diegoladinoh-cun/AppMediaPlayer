@@ -13,6 +13,7 @@ namespace Repository.Interfaces
         Task<TblVideo?> GetByIdAsync(int id);
         Task AddAsync(TblVideo product);
         Task<bool> UpdateAsync(TblVideo product);
-        Task<bool> DeleteAsync(int idContent);
+        Task<bool> ChangeStatus(int idContent, bool isActive);
+        Task<bool> DeletePermanentlyAsync(int idContent);
     }
 }

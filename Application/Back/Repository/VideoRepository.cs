@@ -42,16 +42,27 @@ namespace Repository
             return rowAffected > 0;
         }
 
-        public async Task<bool> DeleteAsync(int idContent)
+        public async Task<bool> ChangeStatus(int idContent, bool isActive)
         {
             var register = await context.TblVideos
                .FirstOrDefaultAsync(v => v.VdoIdContenidoFk == idContent);
             if (register == null) return false;
 
-            register.VdoEstado = false;
+            register.VdoEstado = isActive;
 
-            var rowAffected = await context.SaveChangesAsync();
-            return rowAffected > 0;
+            await context.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<bool> DeletePermanentlyAsync(int idContent)
+        {
+            var videos = await context.TblVideos
+                .Where(video => video.VdoIdContenidoFk == idContent)
+                .ToListAsync();
+
+            context.TblVideos.RemoveRange(videos);
+            await context.SaveChangesAsync();
+            return true;
         }
     }
 }

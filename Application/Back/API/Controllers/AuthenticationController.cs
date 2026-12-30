@@ -16,11 +16,15 @@ namespace API.Controllers
             try
             {
                 var responseDb = await authenticationUser.AuthenticateUser(form.Username, form.Password);
-                return Ok(responseDb);
+                return StatusCode(200, responseDb);
             }
-            catch (ApplicationException ex)
+            catch (InvalidOperationException ex)
             {
-                return StatusCode(500, "Ups! Ha ocurrido un error: " + ex.Message);
+                return StatusCode(400, "Ups! Ha ocurrido un error: " + ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, "Ups! Ha ocurrido un error inesperado: " + ex.Message);
             }
         }
     }

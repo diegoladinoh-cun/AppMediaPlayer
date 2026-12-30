@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Models;
 using Models.Data;
+using Models.Enums;
 using Models.Shared;
 using Repository.Interfaces;
 using Services.DTOs;
@@ -28,149 +29,167 @@ public class ContentService(
 {
     public async Task<List<ContentTypesDto>> GetContentTypes()
     {
-        try
-        {
-            var repository = await contentRepository.GetAllTypesAsync();
-            var filterResponse = repository
-                    .Select(t => new ContentTypesDto
-                    {
-                        Id = t.TctoIdTipoContenidoPk,
-                        Description = $"{t.TctoTipoContenido} - {t.TctoDescripcion}"
-                    })
-                    .ToList();
+        var repository = await contentRepository.GetAllTypesAsync();
+        var filterResponse = repository
+                .Select(t => new ContentTypesDto
+                {
+                    Id = t.TctoIdTipoContenidoPk,
+                    Description = $"{t.TctoTipoContenido} - {t.TctoDescripcion}"
+                })
+                .ToList();
 
-            return filterResponse;
-        }
-        catch (Exception ex)
-        {
-            throw new ApplicationException($"Ups! Ha ocurrido un error en: {ex.StackTrace}. Error: {ex.Message}");
-        }
+        return filterResponse;
     }
 
-    public async Task<List<SpContentDto>> GetAllContent(string enviorementRoute)
+    public async Task<List<SpContentDto>> GetAllContent(string enviorementRoute, bool onlyActive)
     {
-        try
-        {
-            var repository = await contentRepository.GetAllAsync();
+        var repository = await contentRepository.GetAllAsync();
 
-            // Complementar la ruta de acceso de los archivos multimedia
-            foreach (var item in repository)
-            {
-                if (item.CtoBanner != null)
-                    item.CtoBanner = Path.Combine(enviorementRoute, "media", item.CtoBanner).Replace("\\", "/");
-                if (item.CtoVideo != null)
-                    item.CtoVideo = Path.Combine(enviorementRoute, "media", item.CtoVideo).Replace("\\", "/");
-            }
-            return repository;
+        // Filtrar solo los contenidos activos si se solicita
+        if (onlyActive)
+            repository = repository.Where(c => c.CtoEstado).ToList();
 
-        }
-        catch (Exception ex)
+        // Complementar la ruta de acceso de los archivos multimedia
+        foreach (var item in repository)
         {
-            throw new ApplicationException($"Ups! Ha ocurrido un error en: {ex.StackTrace}. Error: {ex.Message}");
+            if (item.CtoBanner != null)
+                item.CtoBanner = Path.Combine(enviorementRoute, "media", item.CtoBanner).Replace("\\", "/");
+            if (item.CtoVideo != null)
+                item.CtoVideo = Path.Combine(enviorementRoute, "media", item.CtoVideo).Replace("\\", "/");
         }
+        return repository;
     }
 
     public async Task AddContent(ContentDto content)
     {
-        try
+        TblContenido model = new()
         {
-            //Guardar contenido
-            TblContenido model = new()
+            CtoTitulo = content.CtoTitulo,
+            CtoTipoContenidoFk = content.CtoTipoContenidoFk,
+            CtoEstado = content.CtoEstado
+        };
+        await contentRepository.AddAsync(model);
+
+        var idContent = model.CtoIdContenidoPk;
+        switch ((ContentMediaType)content.CtoTipoContenidoFk)
+        {
+            case ContentMediaType.Banner:
+                await AddBanner(idContent, content.CtoTextoBanner, content.CtoEstado, content.CtoBanner, content.CtoDurationBanner);
+                break;
+            case ContentMediaType.Video:
+                if (content.CtoVideo == null)
+                    throw new InvalidOperationException("Ups! No se ha encontrado el Video para guardar.");
+                await AddVideo(idContent, content.CtoEstado, content.CtoVideo);
+                break;
+            case ContentMediaType.VideoAndBanner:
+                if (content.CtoVideo == null)
+                    throw new InvalidOperationException("Ups! No se ha encontrado el Video para guardar.");
+
+                await AddVideo(idContent, content.CtoEstado, content.CtoVideo);
+                await AddBanner(idContent, content.CtoTextoBanner, content.CtoEstado, content.CtoBanner, content.CtoDurationBanner);
+                break;
+            default:
+                throw new InvalidOperationException("Ups! No se ha encontrado el tipo de contenido para guardar archivos.");
+        }
+    }
+
+    public async Task<bool> UpdateContent(int id, UpdateContentDto content)
+    {
+        if (id <= 0)
+            throw new InvalidOperationException("Ups! No se ha encontrado el identificador del contenido.");
+
+        var existingContent = await contentRepository.GetByIdAsync(id);
+        if (existingContent == null)
+            throw new InvalidOperationException("Ups! No se ha encontrado el contenido.");
+
+        TblBanner? existingBanner = null;
+        var contentType = (ContentMediaType)existingContent.CtoTipoContenidoFk;
+        if (contentType is ContentMediaType.Banner or ContentMediaType.VideoAndBanner)
+        {
+            existingBanner = await bannerRepository.GetByIdAsync(id);
+            if (existingBanner == null)
+                throw new InvalidOperationException("Ups! No se ha encontrado el Banner para actualizar.");
+        }
+
+        TblContenido model = new()
+        {
+            CtoIdContenidoPk = id,
+            CtoTitulo = content.CtoTitulo
+        };
+
+        var rtn = await contentRepository.UpdateAsync(model);
+        if (!rtn)
+            throw new InvalidOperationException("Ups! No se pudo actualizar el contenido.");
+
+        if (existingBanner != null)
+        {
+            TblBanner banner = new()
             {
-                CtoTitulo = content.CtoTitulo,
-                CtoTipoContenidoFk = content.CtoTipoContenidoFk,
-                CtoEstado = content.CtoEstado
+                BnrIdBannerPk = existingBanner.BnrIdBannerPk,
+                BnrTexto = content.CtoTextoBanner,
+                BnrDuracion = content.CtoDurationBanner ?? existingBanner.BnrDuracion
             };
-            await contentRepository.AddAsync(model);
 
-            // Guardar multimedia Banner/Video con id de contenido
-            var idContent = model.CtoIdContenidoPk;
-            switch (content.CtoTipoContenidoFk)
-            {
-                //Guardar multimedia Banner
-                case 1:
-                    await AddBanner(idContent, content.CtoTextoBanner, content.CtoEstado, content.CtoBanner, content.CtoDurationBanner);
-                    break;
-                //Guardar multimedia Video
-                case 2:
-                    if (content.CtoVideo == null)
-                        throw new ApplicationException("Ups! No se ha encontrado el Video para guardar.");
-                    await AddVideo(idContent, content.CtoEstado, content.CtoVideo);
-
-                    break;
-                //Guardar multimedia Video y Banner
-                case 3:
-                    if (content.CtoVideo == null)
-                        throw new ApplicationException("Ups! No se ha encontrado el Video para guardar.");
-
-                    await AddVideo(idContent, content.CtoEstado, content.CtoVideo);
-                    await AddBanner(idContent, content.CtoTextoBanner, content.CtoEstado, content.CtoBanner, content.CtoDurationBanner);
-                    break;
-                default:
-                    throw new ApplicationException("Ups! No se ha encontrado el tipo de contenido para guardar archivos.");
-            }
+            rtn = await bannerRepository.UpdateAsync(banner);
+            if (!rtn)
+                throw new InvalidOperationException("Ups! No se pudo actualizar la descripción o duración del Banner.");
         }
-        catch (Exception ex)
-        {
-            throw new ApplicationException($"Ups! Ha ocurrido un error en: {ex.StackTrace}. Error: {ex.Message}");
-        }
+
+        return true;
     }
 
-    public async Task<bool> UpdateContent(ContentDto content)
+    public async Task<bool> ChangeStatus(int id, int typeContent, bool isActive)
     {
-        try
+        if (!Enum.IsDefined(typeof(ContentMediaType), typeContent))
+            throw new InvalidOperationException("Ups! No se ha encontrado el tipo de contenido.");
+
+        if (!await contentRepository.ChangeStatus(id, isActive))
+            throw new InvalidOperationException("Ups! No se ha encontrado el contenido.");
+
+        switch ((ContentMediaType)typeContent)
         {
-            return true;
+            case ContentMediaType.Banner:
+                if (!await bannerRepository.ChangeStatus(id, isActive))
+                    throw new InvalidOperationException("Ups! No se ha encontrado el Banner del contenido.");
+                break;
+            case ContentMediaType.Video:
+                if (!await videoRepository.ChangeStatus(id, isActive))
+                    throw new InvalidOperationException("Ups! No se ha encontrado el Video del contenido.");
+                break;
+            case ContentMediaType.VideoAndBanner:
+                if (!await bannerRepository.ChangeStatus(id, isActive))
+                    throw new InvalidOperationException("Ups! No se ha encontrado el Banner del contenido.");
+                if (!await videoRepository.ChangeStatus(id, isActive))
+                    throw new InvalidOperationException("Ups! No se ha encontrado el Video del contenido.");
+                break;
         }
-        catch (Exception ex)
-        {
-            throw new ApplicationException($"Ups! Ha ocurrido un error en: {ex.StackTrace}. Error: {ex.Message}");
-        }
+        return isActive;
     }
 
-    public async Task<bool> DeleteContent(int id, int typeContent)
+    public async Task Delete(int id)
     {
-        try
-        {
-            await contentRepository.DeleteAsync(id);
-            switch (typeContent)
-            {
-                case 1:
-                    await bannerRepository.DeleteAsync(id);
-                    break;
-                case 2:
-                    await videoRepository.DeleteAsync(id);
-                    break;
-                default:
-                    await bannerRepository.DeleteAsync(id);
-                    await videoRepository.DeleteAsync(id);
-                    break;
-            }
-            return true;
-        }
-        catch (Exception ex)
-        {
-            throw new ApplicationException($"Ups! Ha ocurrido un error en: {ex.StackTrace}. Error: {ex.Message}");
-        }
+        if (id <= 0)
+            throw new InvalidOperationException("Ups! El identificador del contenido no es válido.");
+
+        await contentRepository.DeleteProgramationsAsync(id);
+        await bannerRepository.DeletePermanentlyAsync(id);
+        await videoRepository.DeletePermanentlyAsync(id);
+
+        var deleted = await contentRepository.DeletePermanentlyAsync(id);
+        if (!deleted)
+            throw new InvalidOperationException("Ups! No se ha encontrado el contenido para eliminar.");
     }
     
     public async Task SetContentHour(int id, TimeOnly hour)
     {
-        try
+        TblProgramacionContenido setHour = new()
         {
-            TblProgramacionContenido setHour = new()
-            {
-                PcoIdContenidoFk = id,
-                PcoHoraProgramada = hour,
-                PcoEstado = true
-            };
-            await context.TblProgramacionContenidos.AddAsync(setHour);
-            await context.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            throw new ApplicationException($"Ups! Ha ocurrido un error en: {ex.StackTrace}. Error: {ex.Message}");
-        }
+            PcoIdContenidoFk = id,
+            PcoHoraProgramada = hour,
+            PcoEstado = true
+        };
+        await context.TblProgramacionContenidos.AddAsync(setHour);
+        await context.SaveChangesAsync();
     }
 
     public async Task<List<TblProgramacionContenido>> GetProgramationContent()
@@ -185,55 +204,34 @@ public class ContentService(
     #region Private Methods
     private async Task AddBanner(int idContent, string? textoBanner, bool estado, IFormFile? file, int? duration)
     {
-        try
+        var fileRoute = (file != null) ? await AddFile("Banner", file) : null;
+        TblBanner banner = new()
         {
-            var fileRoute = (file != null) ? await AddFile("Banner", file) : null;
-            TblBanner banner = new()
-            {
-                BnrIdContenidoFk = idContent,
-                BnrRutaAcceso = fileRoute,
-                BnrTexto = textoBanner ?? null,
-                BnrDuracion = duration ?? 10,
-                BnrEstado = estado
-            };
-            await bannerRepository.AddAsync(banner);
-        }
-        catch (Exception ex)
-        {
-            throw new ApplicationException($"Ups! Ha ocurrido un error en: {ex.StackTrace}. Error: {ex.Message}");
-        }
+            BnrIdContenidoFk = idContent,
+            BnrRutaAcceso = fileRoute,
+            BnrTexto = textoBanner ?? null,
+            BnrDuracion = duration ?? 10,
+            BnrEstado = estado
+        };
+        await bannerRepository.AddAsync(banner);
     }
 
     private async Task AddVideo(int idContent, bool estado, IFormFile file)
     {
-        try
+        var fileRoute = await AddFile("Video", file);
+        TblVideo video = new()
         {
-            var fileRoute = await AddFile("Video", file);
-            TblVideo video = new()
-            {
-                VdoIdContenidoFk = idContent,
-                VdoRutaAcceso = fileRoute,
-                VdoEstado = estado
-            };
-            await videoRepository.AddAsync(video);
-        }
-        catch (Exception ex)
-        {
-            throw new ApplicationException($"Ups! Ha ocurrido un error en: {ex.StackTrace}. Error: {ex.Message}");
-        }
+            VdoIdContenidoFk = idContent,
+            VdoRutaAcceso = fileRoute,
+            VdoEstado = estado
+        };
+        await videoRepository.AddAsync(video);
     }
 
     private async Task<string> AddFile(string folder, IFormFile file)
     {
-        try
-        {
-            var fileRoute = await storageService.SaveFile(folder, file);
-            return fileRoute;
-        }
-        catch (Exception ex)
-        {
-            throw new ApplicationException($"Ups! Ha ocurrido un error en: {ex.StackTrace}. Error: {ex.Message}");
-        }
+        var fileRoute = await storageService.SaveFile(folder, file);
+        return fileRoute;
     }
 
     #endregion

@@ -15,6 +15,8 @@ namespace Repository.Interfaces
         Task<TblContenido?> GetByIdAsync(int id);
         Task AddAsync(TblContenido content);
         Task<bool> UpdateAsync(TblContenido content);
-        Task<bool> DeleteAsync(int id);
+        Task<bool> ChangeStatus(int id, bool isActive);
+        Task<bool> DeleteProgramationsAsync(int id);
+        Task<bool> DeletePermanentlyAsync(int id);
     }
 }
